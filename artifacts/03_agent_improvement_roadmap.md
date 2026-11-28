@@ -201,6 +201,10 @@ Assemble the verified workflows, benchmark, operational evidence and investigati
 - Prepare a short product walkthrough covering a clean case, a held exception with evidence, a recovered workflow, the confirmed sandbox effect, and measured baseline/candidate results.
 - Add `artifacts/runbooks/release_acceptance.md` and `artifacts/verification/release_acceptance_report.md` when actual acceptance evidence is available.
 
+### Contracts and failure modes
+
+The release manifest binds one code revision to dataset, prompt, model, tool and migration versions. Retain environment and credential references without embedding secret values. A partial live check, skipped provider run, missing attachment or unresolved posting outcome keeps that acceptance item open. Keep deployment rollback and data restoration as separately verified operations.
+
 ### Verification and exit gate
 
 From a clean checkout, execute local startup and the offline benchmark. Re-run staging access, synthetic clean, exception-resume and recovery checks. Verify the separately connected sandbox Bill and attachment and repeat the document without another Bill. Check approval safety, evidence eligibility and unsupported-alias gates before promotion.
