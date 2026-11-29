@@ -3,6 +3,8 @@
 import asyncio
 import json
 import sys
+from hashlib import sha256
+from time import monotonic
 from collections.abc import Awaitable, Callable
 from typing import TypeVar
 
@@ -15,6 +17,7 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 
 from backend.contracts import ExtractedPurchaseOrder
 from backend.invoice_models import APDocument
+from backend.telemetry import event
 
 DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 DEEPSEEK_MODEL = "deepseek-flash"
@@ -109,7 +112,8 @@ def _build_structured_extractor(
         use_responses_api=False,
         extra_body={"thinking": {"type": "disabled"}, "max_tokens": 12000},
     )
-    structured = adapter.with_structured_output(schema, method="json_mode")
+    structured = adapter.with_structured_output(schema, method="json_mode", include_raw=True)
+    prompt_digest = sha256(prompt.encode()).hexdigest()
 
     async def extract(pages: list[str]) -> DocumentModel:
         document = json.dumps([
@@ -124,7 +128,22 @@ def _build_structured_extractor(
                 reraise=True,
             ):
                 with attempt:
-                    order = await structured.ainvoke(messages)
+                    start = monotonic()
+                    try:
+                        result = await structured.ainvoke(messages)
+                    except APIError as exc:
+                        event("model.call", model=DEEPSEEK_MODEL, prompt_digest=prompt_digest,
+                              attempt=attempt.retry_state.attempt_number, outcome=type(exc).__name__,
+                              duration_ms=round((monotonic() - start) * 1000))
+                        raise
+                    usage = getattr(result["raw"], "usage_metadata", None)
+                    order = result["parsed"]
+                    event("model.call", model=DEEPSEEK_MODEL, prompt_digest=prompt_digest,
+                          attempt=attempt.retry_state.attempt_number,
+                          outcome="completed" if isinstance(order, schema) else "invalid_output",
+                          duration_ms=round((monotonic() - start) * 1000),
+                          input_tokens=usage.get("input_tokens") if usage else None,
+                          output_tokens=usage.get("output_tokens") if usage else None, cost=None)
                     if not isinstance(order, schema):
                         raise ExtractionError("invalid_structured_output")
                     return order

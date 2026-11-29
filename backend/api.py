@@ -14,7 +14,7 @@ from starlette.datastructures import UploadFile
 from backend.contracts import AcceptedRun, EmailIntake, IntakeMetadata, RunStatus, RunSummary
 from backend.review_auth import authenticate, load_reviewers, review_configuration
 from backend.review_models import AuditEvent, Resolution, ResolutionRequest
-from backend.telemetry import trace_url
+from backend.telemetry import event, trace_url
 from backend.review_store import ReviewConflict, ReviewForbidden, ReviewNotFound, ReviewStore
 
 DEFAULT_DATABASE_URL = "postgresql://procurement:procurement@127.0.0.1:5432/procurement"
@@ -111,7 +111,28 @@ def create_app(
         reviewer_credentials if reviewer_credentials is not None
         else review_configuration()
     )
+    access_token = os.environ.get("PROCUREMENT_ACCESS_TOKEN", "")
+    if os.environ.get("PROCUREMENT_REQUIRE_ACCESS") == "1" and len(access_token) < 32:
+        raise ValueError("Staging requires a procurement access token of at least 32 characters.")
     app = FastAPI(title="Procurement workflow", version="0.4.0")
+
+    @app.middleware("http")
+    async def service_access(request: Request, call_next):
+        if access_token and request.url.path != "/health/ready":
+            credential = request.headers.get("x-procurement-access", "")
+            if not compare_digest(credential.encode(), access_token.encode()):
+                return Response(status_code=401)
+        return await call_next(request)
+
+    @app.get("/health/ready", include_in_schema=False)
+    async def ready():
+        try:
+            async with await store.connect() as connection:
+                await connection.execute("SELECT 1 FROM procurement_worker_heartbeat LIMIT 1")
+        except psycopg.Error:
+            return Response(status_code=503)
+        return Response(status_code=204)
+
 
     @app.post(
         "/api/v1/ingest",
@@ -128,6 +149,7 @@ def create_app(
             raise HTTPException(503, "Procurement intake storage is unavailable.") from None
         if result.status == "duplicate_ignored":
             response.status_code = 200
+        event("intake.receipt", run_id=result.run_id, thread_id=result.thread_id, outcome=result.status)
         return result
 
     @app.get("/api/v1/runs", response_model=list[RunSummary])
@@ -183,6 +205,7 @@ def create_app(
             raise HTTPException(409, str(exc)) from None
         except psycopg.Error:
             raise HTTPException(503, "Procurement review storage is unavailable.") from None
+        event("review.resolution", run_id=run_id, outcome="queued")
         return {"status": "resolution_queued", "run_id": str(run_id)}
 
     @app.post("/api/v1/runs/{run_id}/retry-sync", status_code=202)
@@ -204,6 +227,7 @@ def create_app(
                 INSERT INTO audit_logs (run_id, event_key, event_type, actor_id)
                 VALUES (%s, gen_random_uuid()::text, 'QBO_SYNC_RETRY', %s)
             """, (run_id, reviewer[0]))
+        event("posting.retry", run_id=run_id, outcome="queued")
         return {"status": "sync_queued", "run_id": str(run_id)}
 
     @app.get("/api/v1/runs/{run_id}/audit", response_model=list[AuditEvent])

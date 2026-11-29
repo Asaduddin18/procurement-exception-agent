@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Callable
+from time import monotonic
 from datetime import UTC, date, datetime
 
 import psycopg
@@ -13,6 +14,7 @@ from backend.contracts import ExtractedPurchaseOrder
 from backend.review_models import ApprovedRule, Evidence
 from backend.risk import REQUIRED_RULES
 from backend.store import IngestionStore
+from backend.telemetry import event
 from mcp_server.contracts import CatalogLookup, SopSearch, VendorLookup
 
 LOGGER = logging.getLogger(__name__)
@@ -96,7 +98,13 @@ class EvidenceCollector:
 
     @staticmethod
     async def call(session: ClientSession, name: str, arguments: dict) -> dict:
-        result = await session.call_tool(name, arguments)
-        if result.isError or result.structuredContent is None:
-            raise RuntimeError("Evidence tool failed.")
-        return result.structuredContent
+        start = monotonic()
+        outcome = "failed"
+        try:
+            result = await session.call_tool(name, arguments)
+            if result.isError or result.structuredContent is None:
+                raise RuntimeError("Evidence tool failed.")
+            outcome = "completed"
+            return result.structuredContent
+        finally:
+            event("mcp.call", tool=name, outcome=outcome, duration_ms=round((monotonic() - start) * 1000))

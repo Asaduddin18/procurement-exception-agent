@@ -39,10 +39,13 @@ async function proxy(request: NextRequest, context: Context) {
   }
 
   const headers = new Headers();
+  const access = process.env.PROCUREMENT_ACCESS_TOKEN;
+  if (access) headers.set("x-procurement-access", access);
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   if (path[2] === "resolve" || path[2] === "retry-sync") {
-    const authorization = request.headers.get("authorization");
+    const reviewer = request.headers.get("x-procurement-reviewer");
+    const authorization = reviewer ? "Bearer " + reviewer : request.headers.get("authorization");
     if (authorization) headers.set("authorization", authorization);
   }
   try {

@@ -1,11 +1,25 @@
 """Best-effort Langfuse observations using non-document metadata."""
 
+import json
 import logging
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
+from time import monotonic
 from urllib.parse import quote, urlsplit
 
 LOGGER = logging.getLogger(__name__)
+EVENTS = logging.getLogger("uvicorn.error")
+CONTEXT: ContextVar[dict] = ContextVar("procurement_telemetry", default={})
+
+
+def event(name: str, **fields) -> None:
+    EVENTS.info(json.dumps({"event": name, **CONTEXT.get(), **fields}, default=str))
+
+
+def configure_worker_logging() -> None:
+    logging.basicConfig(level=logging.WARNING)
+    EVENTS.setLevel(logging.INFO)
 
 
 def enabled() -> bool:
@@ -13,7 +27,10 @@ def enabled() -> bool:
 
 
 @contextmanager
-def trace_stage(name: str, run_id: str):
+def trace_stage(name: str, run_id: str, **fields):
+    token = CONTEXT.set({**CONTEXT.get(), "run_id": run_id, **fields})
+    start = monotonic()
+    outcome = "completed"
     observation = None
     if enabled():
         try:
@@ -23,13 +40,18 @@ def trace_stage(name: str, run_id: str):
             observation = client.start_observation(
                 name=name, as_type="span",
                 trace_context={"trace_id": client.create_trace_id(seed=str(run_id))},
-                metadata={"run_id": str(run_id)},
+                metadata={k: str(v) for k, v in CONTEXT.get().items()},
             )
         except Exception:
             LOGGER.warning("Unable to start policy telemetry.")
     try:
         yield
+    except BaseException as exc:
+        outcome = type(exc).__name__
+        raise
     finally:
+        event("stage.finished", stage=name, outcome=outcome, duration_ms=round((monotonic() - start) * 1000))
+        CONTEXT.reset(token)
         if observation is not None:
             try:
                 observation.end()
