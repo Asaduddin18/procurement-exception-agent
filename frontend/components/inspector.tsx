@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, ArrowUpRight, Check, Clipboard, FileSearch, Mail, ShieldCheck, X } from "lucide-react";
-import { request, label, money, type Action, type Finding, type RunDetail } from "../lib/procurement";
+import { request, label, money, type Action, type Finding, type RunDetail, type SkuProposal } from "../lib/procurement";
 
 export function Status({ value }: { value: string }) {
   const tone = value === "APPROVED" || value === "SYNCED_TO_QBO" ? "green" : value === "AWAITING_REVIEW" || value === "DISPUTED"
@@ -38,6 +38,64 @@ function FindingCard({ finding }: { finding: Finding }) {
       )}
     </article>
   );
+}
+
+function SkuInvestigation({ run, credential }: { run: RunDetail; credential: string }) {
+  const [updates, setUpdates] = useState<Record<number, SkuProposal>>({});
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lines = [...new Set(run.decision_evidence?.decision?.findings.filter(
+    (finding) => finding.code === "SKU_PRICE_MISSING" || finding.code === "SKU_MISSING_OR_AMBIGUOUS"
+  ).map((finding) => finding.line_number).filter((line): line is number => line !== null))];
+  if (!lines.length) return null;
+
+  const submit = async (line: number, proposal?: SkuProposal) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const headers = { "X-Procurement-Reviewer": credential.trim(), "Content-Type": "application/json" };
+      if (proposal) {
+        await request(`runs/${run.run_id}/confirm-sku-alias`, {
+          method: "POST", headers, body: JSON.stringify({
+            line_number: line, proposal_id: proposal.proposal_id, revision: proposal.revision,
+          }),
+        });
+        setMessage("Alias recorded for review. The document approval remains blocked.");
+      } else {
+        const result = await request<SkuProposal>(`runs/${run.run_id}/investigate-sku`, {
+          method: "POST", headers, body: JSON.stringify({ line_number: line }),
+        });
+        setUpdates((previous) => ({ ...previous, [line]: result }));
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "SKU request failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <section aria-label="SKU investigation">
+    <h4>SKU investigation</h4>
+    {lines.map((line) => {
+      const stored = run.sku_proposals?.find((item) => item.scope.line_number === line);
+      const local = updates[line];
+      const proposal = local && (!stored || stored.revision <= local.revision) ? local : stored;
+      return <div key={line} className="my-3">
+        <button className="btn" disabled={busy || !credential.trim()} onClick={() => void submit(line)}>
+          Investigate line {line}
+        </button>
+        {proposal && <div className="my-2">
+          <p>{proposal.candidate
+            ? `${proposal.scope.observed_sku} → ${proposal.candidate} (${proposal.scope.unit})`
+            : `Unresolved: ${label(proposal.termination)}`}</p>
+          {proposal.evidence.map((source) => <p key={source.ref}>{source.ref} · {source.reference}</p>)}
+          {proposal.candidate && <button className="btn" disabled={busy || !credential.trim()}
+            onClick={() => void submit(line, proposal)}>Confirm exact alias</button>}
+        </div>}
+      </div>;
+    })}
+    {message && <p role="status">{message}</p>}
+  </section>;
 }
 
 function ReviewerForm({ run, pending, resolve }: {
@@ -78,6 +136,7 @@ function ReviewerForm({ run, pending, resolve }: {
               value={credential} onChange={(event) => setCredential(event.target.value)} />
           </label>
         </div>
+        <SkuInvestigation key={run.run_id} run={run} credential={credential} />
         <div className="actions">
           <button className="btn primary" disabled={disabled || decision?.approval_blocked}
             onClick={() => void submit("APPROVE")}><Check size={16} />Approve Exception</button>

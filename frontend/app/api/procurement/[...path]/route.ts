@@ -6,13 +6,15 @@ type StreamingRequest = RequestInit & { duplex?: "half" };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const base = process.env.PROCUREMENT_API_URL ?? "http://127.0.0.1:8000";
 
+const reviewerOperations = new Set(["resolve", "retry-sync", "investigate-sku", "confirm-sku-alias"]);
+
 function allowed(method: string, [root, run, operation, ...extra]: string[]): boolean {
   if (extra.length) return false;
   if (method === "GET") {
     return root === "runs" && (run === undefined || (uuid.test(run) && (!operation || operation === "audit")));
   }
   return (root === "ingest" && run === undefined)
-    || (root === "runs" && uuid.test(run ?? "") && (operation === "resolve" || operation === "test-duplicate" || operation === "retry-sync"));
+    || (root === "runs" && uuid.test(run ?? "") && (reviewerOperations.has(operation ?? "") || operation === "test-duplicate"));
 }
 
 function sameHost(origin: string, host: string | null): boolean {
@@ -43,7 +45,7 @@ async function proxy(request: NextRequest, context: Context) {
   if (access) headers.set("x-procurement-access", access);
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
-  if (path[2] === "resolve" || path[2] === "retry-sync") {
+  if (reviewerOperations.has(path[2] ?? "")) {
     const reviewer = request.headers.get("x-procurement-reviewer");
     const authorization = reviewer ? "Bearer " + reviewer : request.headers.get("authorization");
     if (authorization) headers.set("authorization", authorization);

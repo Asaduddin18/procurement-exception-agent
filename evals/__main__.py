@@ -282,9 +282,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=("development", "held-out"))
     parser.add_argument("--connected", action="store_true", help="Send selected synthetic PDFs to DeepSeek.")
+    parser.add_argument("--sku", action="store_true", help="Run the Phase 3 SKU shadow comparison.")
     parser.add_argument("--workflow", action="store_true", help="Run local PostgreSQL workflow tests with mocked QBO.")
     parser.add_argument("--report", type=Path, help="Save JSON here instead of standard output.")
     args = parser.parse_args()
+    if args.sku:
+        from evals.sku import benchmark
+        key = os.getenv("OPENAI_API_KEY") if args.connected else None
+        if args.connected and not key:
+            parser.error("--connected requires OPENAI_API_KEY")
+        comparison = asyncio.run(benchmark(key))
+        output = json.dumps(comparison, indent=2) + "\n"
+        if args.report:
+            args.report.write_text(output)
+        else:
+            print(output, end="")
+        bounded = comparison["summary"]["bounded"]
+        raise SystemExit(int(bool(bounded["incorrect"] or bounded["missed"])))
     if args.workflow and not os.getenv("TEST_DATABASE_URL"):
         parser.error("--workflow requires TEST_DATABASE_URL for a disposable PostgreSQL test server")
     raise SystemExit(asyncio.run(run(args)))

@@ -33,12 +33,16 @@ jobs:
       - run: timeout --signal=INT --kill-after=15s 110s python -m pytest -vv -o faulthandler_timeout=40 seed/tests mcp_server/tests backend/tests evals
       - name: Replay evaluation baseline and verify write boundaries
         run: python -m evals --workflow --report phase-1-evaluation.json
+      - name: Compare SKU investigation strategies
+        run: python -m evals --sku --report sku-shadow.json
       - name: Save evaluation report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: phase-1-evaluation
-          path: phase-1-evaluation.json
+          path: |
+            phase-1-evaluation.json
+            sku-shadow.json
       - name: Verify duplicate intake over HTTP
         run: |
           python -m uvicorn backend.api:create_app --factory --port 8000 &

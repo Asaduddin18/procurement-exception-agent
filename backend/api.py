@@ -14,6 +14,7 @@ from starlette.datastructures import UploadFile
 from backend.contracts import AcceptedRun, EmailIntake, IntakeMetadata, RunStatus, RunSummary
 from backend.review_auth import authenticate, load_reviewers, review_configuration
 from backend.review_models import AuditEvent, Resolution, ResolutionRequest
+from backend.sku_review import proposals_for_run, sku_router
 from backend.telemetry import event, trace_url
 from backend.review_store import ReviewConflict, ReviewForbidden, ReviewNotFound, ReviewStore
 
@@ -116,6 +117,8 @@ def create_app(
         raise ValueError("Staging requires a procurement access token of at least 32 characters.")
     app = FastAPI(title="Procurement workflow", version="0.4.0")
 
+    app.include_router(sku_router(store, reviewers))
+
     @app.middleware("http")
     async def service_access(request: Request, call_next):
         if access_token and request.url.path != "/health/ready":
@@ -174,6 +177,10 @@ def create_app(
             except psycopg.Error:
                 raise HTTPException(503, "AP evidence storage is unavailable.") from None
         if result.decision_evidence is not None:
+            try:
+                result.sku_proposals = await proposals_for_run(store, run_id)
+            except psycopg.Error:
+                raise HTTPException(503, "SKU investigation storage is unavailable.") from None
             result.trace_url = trace_url(str(run_id))
         return result
 

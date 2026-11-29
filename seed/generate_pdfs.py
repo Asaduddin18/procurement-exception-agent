@@ -18,6 +18,7 @@ APEX_CATALOG = {
     for vendor_id, sku, description, _, unit, price in CATALOG
     if vendor_id == APEX
 }
+APEX_CATALOG["VLV-X316"] = ("316 stainless steel valve", "EA", Decimal("120.00"))
 NAVY = HexColor("#12273D")
 SLATE = HexColor("#46576A")
 RULE = HexColor("#D2DBE5")
@@ -61,6 +62,10 @@ ORDERS = (
         "PO-2026-420_Clean.pdf", "PO-2026-420", "Net-30",
         ((Line(1, "SS-316 Valve", 20), Line(2, "GSK-150", 10), Line(3, "CLP-316", 20)),),
         Decimal("4200.00"),
+    ),
+    PurchaseOrder(
+        "PO-2026-421_Unknown_SKU.pdf", "PO-2026-421", "Net-30",
+        ((Line(1, "VLV-X316", 2),),), Decimal("240.00"),
     ),
 )
 
