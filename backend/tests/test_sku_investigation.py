@@ -97,7 +97,15 @@ def test_reviewed_alias_is_scoped_audited_and_keeps_document_blocked(database_ur
             payload = {"line_number": 1, "proposal_id": latest["proposal_id"], "revision": 1}
             assert (await client.post(confirm, headers=headers, json=payload)).status_code == 409
             payload["revision"] = 2
+            async with await store.connect() as conn:
+                await conn.execute("UPDATE vendor_sku_sources SET active=false WHERE source_id='apex-current'")
+            assert (await client.post(confirm, headers=headers, json=payload)).status_code == 409
+            async with await store.connect() as conn:
+                await conn.execute("UPDATE vendor_sku_sources SET active=true WHERE source_id='apex-current'")
             assert (await client.post(confirm, headers=headers, json=payload)).status_code == 201
+            approval = await client.post(root + "/resolve", headers=headers,
+                                         json={"action": "APPROVE", "notes": "Verify shadow isolation"})
+            assert approval.status_code == 409
             assert (await client.post(confirm, headers=headers, json=payload)).status_code == 409
             response = await client.get(root)
             assert response.json()["decision_evidence"]["decision"]["approval_blocked"]
