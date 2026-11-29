@@ -58,7 +58,7 @@ services:
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/runs?limit=1', timeout=2)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -91,7 +91,7 @@ services:
         condition: service_completed_successfully
     command: ["python", "-m", "backend.worker"]
     environment:
-      <<: *database
+      <<: [*database, *tracing]
       PROCUREMENT_EXTRACTION_PROVIDER: ${PROCUREMENT_EXTRACTION_PROVIDER:-fixture}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
 
@@ -139,7 +139,7 @@ services:
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/procurement/runs?limit=1').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 3s
       timeout: 4s
       retries: 20

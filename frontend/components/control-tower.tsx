@@ -123,7 +123,7 @@ export default function ControlTower() {
     try {
       await request("runs/" + activeId + "/resolve", {
         method: "POST",
-        headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
+        headers: { "X-Procurement-Reviewer": credential, "Content-Type": "application/json" },
         body: JSON.stringify({ action, notes }),
       });
       setQueued(activeId);

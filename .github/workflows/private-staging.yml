@@ -1,0 +1,51 @@
+name: Verify private staging
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'seed/**'
+      - 'mcp_server/**'
+      - 'ops/staging/**'
+      - 'docker-compose*.yml'
+      - '.github/workflows/private-staging.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      COMPOSE_PROJECT_NAME: staging-ci
+      SMOKE_USER: staging-ci
+      SMOKE_PASSWORD: synthetic-ci-gateway-password
+      SMOKE_REVIEWER: synthetic-ci-reviewer-token
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated staging fixture
+        run: |
+          umask 077
+          hash=$(docker run --rm caddy:2.10.2-alpine caddy hash-password --plaintext "$SMOKE_PASSWORD")
+          cat > .env.staging <<EOF
+          STAGING_USER=$SMOKE_USER
+          STAGING_PASSWORD_HASH='$hash'
+          REVIEWER_CREDENTIALS_JSON='{"ci":{"role":"PROCUREMENT_REVIEWER","token":"$SMOKE_REVIEWER"}}'
+          PROCUREMENT_ACCESS_TOKEN=synthetic-ci-internal-service-token
+          POSTGRES_PASSWORD=synthetic-ci-database-password
+          MCP_DB_PASSWORD=synthetic-ci-mcp-password
+          EOF
+          docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml config --format json |
+            python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert all(not value.get("ports") for key,value in s.items() if key != "staging-gateway")'
+          docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml up --detach --build --wait
+      - run: bash ops/staging/smoke.sh
+      - if: failure()
+        run: docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml logs --no-color --tail=80
+      - if: always()
+        run: docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml down -v

@@ -175,7 +175,7 @@ export function Inspector({ run, pending, resolve }: {
           <button className="btn" disabled={!retryToken} onClick={async () => {
             try {
               await request("runs/" + run.run_id + "/retry-sync", {
-                method: "POST", headers: { Authorization: "Bearer " + retryToken },
+                method: "POST", headers: { "X-Procurement-Reviewer": retryToken },
               });
               setRetryToken(""); setRetryMessage("QuickBooks retry queued.");
             } catch (error) {

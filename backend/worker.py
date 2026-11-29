@@ -8,10 +8,13 @@ import os
 import httpx
 import psycopg
 
+from backend.operations import Heartbeat
 from backend.api import DEFAULT_DATABASE_URL
 from backend.demo_extraction import extract_fixture
 from backend.extraction import Extraction, ExtractionError, build_extractor, parse_pdf
 from backend.store import MAX_JOB_ATTEMPTS, IngestionStore
+
+from backend.telemetry import configure_worker_logging, event, flush, trace_stage
 
 LOGGER = logging.getLogger(__name__)
 JOB_TIMEOUT_SECONDS = 90
@@ -23,32 +26,35 @@ async def process_one(store: IngestionStore, extract: Extraction | None) -> bool
     if job is None:
         return False
 
-    try:
-        if job.attempts > MAX_JOB_ATTEMPTS:
-            raise ExtractionError("job_attempts_exhausted")
-        if job.pdf_bytes is None:
-            raise ExtractionError("missing_pdf_input")
-        async with asyncio.timeout(JOB_TIMEOUT_SECONDS):
-            # Fixture mode still parses the PDF and validates the page references.
-            if extract is None:
-                order = extract_fixture(job.pdf_bytes)
-                pages = await parse_pdf(job.pdf_bytes)
-            else:
-                pages = await parse_pdf(job.pdf_bytes)
-                order = await extract(pages)
-            if order.total_source_page > len(pages) or any(
-                line.source_page > len(pages) for line in order.lines
-            ):
-                raise ExtractionError("invalid_page_reference")
-    except TimeoutError:
-        recorded = await store.finish(job, error_code="extraction_timeout")
-    except ExtractionError as exc:
-        recorded = await store.finish(job, error_code=str(exc))
-    else:
-        recorded = await store.finish(job, order=order)
+    with trace_stage("procurement.extract", str(job.run_id), job_id=job.job_id, attempt=job.attempts):
+        try:
+            if job.attempts > MAX_JOB_ATTEMPTS:
+                raise ExtractionError("job_attempts_exhausted")
+            if job.pdf_bytes is None:
+                raise ExtractionError("missing_pdf_input")
+            async with asyncio.timeout(JOB_TIMEOUT_SECONDS):
+                # Fixture mode still parses the PDF and validates the page references.
+                if extract is None:
+                    order = extract_fixture(job.pdf_bytes)
+                    pages = await parse_pdf(job.pdf_bytes)
+                else:
+                    pages = await parse_pdf(job.pdf_bytes)
+                    order = await extract(pages)
+                if order.total_source_page > len(pages) or any(
+                    line.source_page > len(pages) for line in order.lines
+                ):
+                    raise ExtractionError("invalid_page_reference")
+        except TimeoutError:
+            event("extraction.failed", error_code="extraction_timeout")
+            recorded = await store.finish(job, error_code="extraction_timeout")
+        except ExtractionError as exc:
+            event("extraction.failed", error_code=str(exc))
+            recorded = await store.finish(job, error_code=str(exc))
+        else:
+            recorded = await store.finish(job, order=order)
 
-    if not recorded:
-        LOGGER.warning("Extraction lease lost for run %s.", job.run_id)
+        if not recorded:
+            LOGGER.warning("Extraction lease lost for run %s.", job.run_id)
     return True
 
 
@@ -56,8 +62,10 @@ async def work(database_url: str, api_key: str | None, once: bool) -> None:
     store = IngestionStore(database_url)
     async with httpx.AsyncClient(timeout=20.0) as client:
         extract = build_extractor(api_key, client) if api_key else None
+        heartbeat = Heartbeat(store, "extraction")
         while True:
             try:
+                await heartbeat.tick()
                 processed = await process_one(store, extract)
             except psycopg.OperationalError:
                 if once:
@@ -81,8 +89,11 @@ def main() -> None:
     if provider == "deepseek" and not api_key:
         parser.error("Set OPENAI_API_KEY to your DeepSeek API key.")
     database_url = os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL
-    logging.basicConfig(level=logging.WARNING)
-    asyncio.run(work(database_url, api_key, args.once))
+    configure_worker_logging()
+    try:
+        asyncio.run(work(database_url, api_key, args.once))
+    finally:
+        flush()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,42 @@
+services:
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a staging database password}
+
+  initialize:
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set a staging database password}
+      MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:?Set a staging MCP database password}
+
+  api:
+    ports: !reset []
+    environment:
+      PROCUREMENT_REQUIRE_ACCESS: "1"
+      PROCUREMENT_ACCESS_TOKEN: ${PROCUREMENT_ACCESS_TOKEN:?Set a staging service token}
+      DEMO_REVIEWER_TOKEN: ""
+      DEMO_FINANCE_TOKEN: ""
+      REVIEWER_CREDENTIALS_JSON: ${REVIEWER_CREDENTIALS_JSON:?Set explicit staging reviewer credentials}
+
+  frontend:
+    ports: !reset []
+    environment:
+      PROCUREMENT_ACCESS_TOKEN: ${PROCUREMENT_ACCESS_TOKEN:?Set a staging service token}
+
+  ap-posting:
+    profiles: !override [staging-qbo]
+    environment:
+      QBO_ENVIRONMENT: sandbox
+
+  staging-gateway:
+    image: caddy:2.10.2-alpine
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      STAGING_USER: ${STAGING_USER:?Set a staging username}
+      STAGING_PASSWORD_HASH: ${STAGING_PASSWORD_HASH:?Set a bcrypt staging password hash}
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-8080}:8080"
+    volumes:
+      - ./ops/staging/Caddyfile:/etc/caddy/Caddyfile:ro

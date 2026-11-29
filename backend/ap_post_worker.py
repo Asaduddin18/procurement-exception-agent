@@ -7,12 +7,14 @@ import os
 from uuid import uuid4
 
 import httpx
+import psycopg
 from cryptography.fernet import Fernet
 
+from backend.operations import Heartbeat
 from backend.ap_store import APStore
 from backend.qbo_client import QBOAuth, QBOClient, QBOConfig
 from backend.qbo_posting import QBOPosting
-from backend.telemetry import trace_stage
+from backend.telemetry import configure_worker_logging, event, flush, trace_stage
 
 LOGGER = logging.getLogger(__name__)
 
@@ -45,7 +47,8 @@ async def process_post(store: APStore, posting: QBOPosting, realm_id: str | None
                 WHERE job_id = %s
             """, (lease, job["job_id"]))
         try:
-            with trace_stage("procurement.qbo_post", str(job["run_id"])):
+            with trace_stage("procurement.qbo_post", str(job["run_id"]),
+                             job_id=job["job_id"], attempt=job["attempts"] + 1):
                 async with asyncio.timeout(90):
                     result = await posting.post_approved_invoice(job["invoice_id"])
         except Exception as error:
@@ -76,6 +79,9 @@ async def process_post(store: APStore, posting: QBOPosting, realm_id: str | None
                             jsonb_build_object('bill_id', %s::text, 'attachment_id', %s::text))
                         ON CONFLICT DO NOTHING
                     """, (job["run_id"], result.bill_id, result.attachment_id))
+            if updated.rowcount == 1:
+                event("posting.confirmed", run_id=job["run_id"], job_id=job["job_id"],
+                      attempt=job["attempts"] + 1, bill_confirmed=True, attachment_confirmed=True)
         return True
 
 
@@ -88,8 +94,16 @@ async def work(once=False):
     async with httpx.AsyncClient(timeout=15) as http:
         auth = QBOAuth(store, http, config, Fernet(os.environ["QBO_TOKEN_KEY"].encode()))
         posting = QBOPosting(store, QBOClient(http, config, auth), os.environ.get("QBO_FREIGHT_ACCOUNT_ID"))
+        heartbeat = Heartbeat(store, "ap-posting")
         while True:
-            processed = await process_post(store, posting, config.realm_id)
+            try:
+                await heartbeat.tick()
+                processed = await process_post(store, posting, config.realm_id)
+            except psycopg.OperationalError:
+                if once:
+                    raise
+                LOGGER.warning("Posting database unavailable. Retrying.")
+                processed = False
             if once:
                 return
             if not processed:
@@ -100,7 +114,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
-    asyncio.run(work(args.once))
+    configure_worker_logging()
+    try:
+        asyncio.run(work(args.once))
+    finally:
+        flush()
 
 
 if __name__ == "__main__":

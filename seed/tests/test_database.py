@@ -19,9 +19,9 @@ def test_seed_is_repeatable_and_keeps_policy_scope(database_url):
                    (SELECT count(*) FROM sop_policy_rules),
                    (SELECT count(*) FROM sop_policy_chunks)
         """
-        assert connection.execute(query).fetchone() == (9, 3, 6, 4, 6, 6)
+        assert connection.execute(query).fetchone() == (10, 3, 6, 4, 6, 6)
         seed.bootstrap(database_url)
-        assert connection.execute(query).fetchone() == (9, 3, 6, 4, 6, 6)
+        assert connection.execute(query).fetchone() == (10, 3, 6, 4, 6, 6)
         assert connection.execute("""
             SELECT payment_terms_days, unit_price
             FROM vendors JOIN price_catalog USING (vendor_id)
@@ -77,3 +77,16 @@ def test_event_hash_and_foreign_key_constraints(database_url):
         assert connection.execute(
             "SELECT run_id FROM processed_events WHERE sha256 = %s", (digest,)
         ).fetchone() == (run_id,)
+
+
+def test_changed_migration_checksum_blocks_startup(database_url):
+    seed.bootstrap(database_url, migrate_only=True)
+    with psycopg.connect(database_url) as connection:
+        connection.execute("""
+            UPDATE schema_migrations SET checksum = %s
+            WHERE migration_name = '010_worker_heartbeat.sql'
+        """, ("0" * 64,))
+    with pytest.raises(RuntimeError, match="Applied migration has changed: 010_worker_heartbeat.sql"):
+        seed.bootstrap(database_url)
+    with psycopg.connect(database_url) as connection:
+        assert connection.execute("SELECT count(*) FROM vendors").fetchone() == (0,)

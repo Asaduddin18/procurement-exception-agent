@@ -10,13 +10,14 @@ import psycopg
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.types import Command
 
+from backend.operations import Heartbeat
 from backend.api import DEFAULT_DATABASE_URL
 from backend.policy_evidence import EvidenceCollector
 from backend.review_graph import build_graph
 from backend.review_models import ReviewOutcome
 from backend.review_store import ReviewJob, ReviewStore
 from backend.store import MAX_JOB_ATTEMPTS
-from backend.telemetry import flush, trace_stage
+from backend.telemetry import configure_worker_logging, event, flush, trace_stage
 
 LOGGER = logging.getLogger(__name__)
 MCP_DEFAULT_URL = "http://127.0.0.1:8001/mcp"
@@ -70,14 +71,18 @@ async def process_review(store: ReviewStore, graph, invoice_graph=None) -> bool:
         if job is None:
             return False
         try:
-            with trace_stage(f"procurement.{job.kind.lower()}", str(job.run_id)):
+            with trace_stage(f"procurement.{job.kind.lower()}", str(job.run_id), job_id=job.job_id,
+                             thread_id=job.thread_id, attempt=job.attempts):
                 async with asyncio.timeout(90):
                     outcome = await advance(invoice_graph if job.document_type == "INVOICE" else graph, job)
         except Exception as exc:
             LOGGER.warning("Review attempt failed for run %s (%s).", job.run_id, type(exc).__name__)
             await store.retry_review(job, "review_workflow_failed")
         else:
-            if not await store.complete_review(job, outcome):
+            recorded = await store.complete_review(job, outcome)
+            event("review.result", run_id=job.run_id, job_id=job.job_id, thread_id=job.thread_id,
+                  attempt=job.attempts, outcome=outcome.status if recorded else "lease_lost")
+            if not recorded:
                 LOGGER.warning("Review lease lost for run %s.", job.run_id)
         return True
 
@@ -109,8 +114,10 @@ async def work(database_url: str, mcp_url: str, once: bool) -> None:
                            else extract_demo_invoice)
         invoice_graph = build_invoice_graph(saver, APStore(database_url),
             os.environ.get("QBO_REALM_ID") or "999001", invoice_extract, MatchPolicy())
+        heartbeat = Heartbeat(store, "review")
         while True:
             try:
+                await heartbeat.tick()
                 processed = await process_review(store, graph, invoice_graph)
             except psycopg.OperationalError:
                 if once:
@@ -129,7 +136,7 @@ def main() -> None:
     args = parser.parse_args()
     database_url = os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL
     mcp_url = os.environ.get("MCP_SERVER_URL") or MCP_DEFAULT_URL
-    logging.basicConfig(level=logging.WARNING)
+    configure_worker_logging()
     try:
         asyncio.run(work(database_url, mcp_url, args.once))
     finally:
