@@ -68,8 +68,8 @@ def test_idle_and_stalled_worker_are_distinct(database_url):
                 VALUES (%s, %s, 'procurement', 'US')
             """, (run, uuid4()))
             conn.execute("""
-                INSERT INTO procurement_jobs (run_id, kind, available_at)
-                VALUES (%s, 'EVALUATE', now() - interval '160 seconds')
+                INSERT INTO procurement_jobs (job_id, run_id, kind, available_at)
+                VALUES (gen_random_uuid(), %s, 'EVALUATE', now() - interval '160 seconds')
             """, (run,))
         assert (await snapshot(store))["alerts"] == [{"kind": "EVALUATE", "reason": "stalled_worker"}]
         await Heartbeat(store, "review").tick()

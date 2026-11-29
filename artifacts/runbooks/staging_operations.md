@@ -21,6 +21,8 @@ stage exec -T postgres psql -U procurement -d procurement \
   -c 'SELECT migration_name FROM schema_migrations ORDER BY migration_name'
 ```
 
+On a host with standalone Compose, replace `docker compose` with `docker-compose` in the helper.
+
 From your workstation use `ssh -N -L 8080:127.0.0.1:8080 user@staging-host` and open `http://127.0.0.1:8080`. Access without the gateway credential should receive HTTP 401.
 
 ## Diagnose and recover

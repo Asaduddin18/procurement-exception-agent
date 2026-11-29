@@ -3,7 +3,12 @@
 set -euo pipefail
 : "${SMOKE_USER:?}" "${SMOKE_PASSWORD:?}" "${SMOKE_REVIEWER:?}"
 base="http://127.0.0.1:${STAGING_PORT:-8080}"
-compose=(docker compose --env-file "${STAGING_ENV_FILE:-.env.staging}" -f docker-compose.yml -f docker-compose.staging.yml)
+if docker compose version >/dev/null 2>&1; then
+  compose=(docker compose)
+else
+  compose=(docker-compose)
+fi
+compose+=(--env-file "${STAGING_ENV_FILE:-.env.staging}" -f docker-compose.yml -f docker-compose.staging.yml)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
