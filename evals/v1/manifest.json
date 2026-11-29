@@ -1,0 +1,42 @@
+{
+  "cases": {
+    "ap-closed": "056357ee340be83a500cc0c590ddcb36af7d61e580c0231cd0bdd1cea6b5919c",
+    "ap-exact-tolerance": "d988e405037c73ca9f9e8d9bc5fd6acb04203421b937eeb63fbf6692149381b0",
+    "ap-freight": "2813d0b38d9788dd8e13b8c5eb6c403049c1e2d025c24ccc0d91b361f5d6abfb",
+    "ap-missing-catalog": "0742e84e4d9dd054f51a34db3a38a3e6a5268aab8203720c356cc4670c37d32e",
+    "ap-no-receipts": "390c6e54cf7626b930de217d31e86d6d65fb0414630c08ac6b0b51cd57972379",
+    "ap-over-available": "4e603c1214b585cfdabc950e4af4890973156acb0ca8ea3a59081b8f35e4a5d0",
+    "ap-over-tolerance": "61dd370d7b00b5c317b281ad50674c1d0d6264a6ecbde5b23cbb79c9b6dd2792",
+    "ap-partial": "253c23c0fe1991d42cb41bc4fc92d9bbbe452cb752e971d037b2a9a064f2481d",
+    "ap-po-absent": "2812176c7d5942479a50869e805df61c5e730708a937c209740106adde7f45e3",
+    "ap-po-ambiguous": "4b870256e7e95baf6b80b32c7e66ca44823405529c136f1e1ce3c5bf25407039",
+    "ap-sku-ambiguous": "ebf8794fddd9dc1cf549927a11f91b960fbc46799eac4cfcf36234893b581d59",
+    "ap-wrong-unit": "f799f792b41d0659c6d093f7a314a71c629d429bae7a390c982caaea31930118",
+    "pdf-invoice-compact": "b843e8566921f5c0843ba1595614320de9085015f0529c6bf60c1a39689ff8b0",
+    "pdf-invoice-labeled": "64681f54b6f9afd874065ceb0214c994f5342d39effddc2549cf99f5dc51083f",
+    "pdf-po-table": "df4834ad997025b37fca5bf6e6b4a539482a0473b1433dc665e159e8890b064b",
+    "pdf-po-two-pages": "e1b7aa8dbf35c31c5f23fa85473dea1285feffd6bd6a2761d01a1dc2e8a75eb7",
+    "pdf-statement": "6bffd4f8e289efbe2c71e60bc7eddf0e4f01432bef28aa970e9721a6528ca93d",
+    "po-clean": "68fb9144a0ca36b3adac6ae8576e9baf2a0136a2e785f09b8e515698684fb4b6",
+    "po-conflicting-vendor": "58de61f0fcb42c0945a4db75f7194374b54e1db65725e2d2a2a8fe44700f9299",
+    "po-discounted": "f14b1a5dbebbb20d158d9bfd5fb0b318b8048e494c02f3cbbf74f45d9fad1326",
+    "po-exact-cap": "aee5840af6a1e18c7f3b953a8435e5b885d78d5f5da93e890cf7a49c6f7ddb76",
+    "po-exact-five-percent": "d00439ef62103ae01f308b62be6b21b0f1c416fb84c20813b63ca5f914b51ae6",
+    "po-incompatible-price": "a9b2d4a325aa05dc4745b8e0f6c464d4ce9bbc82f145ba8893f68c12f9680cbd",
+    "po-missing-citation": "74bb9b034efaaf15b2d564a16d0b80b2cac66e39e7ad9db5babf6decd96e28eb",
+    "po-missing-price": "4ebcd8d4382983b4c8229935ec3489ec38444d02f12d7aaa0cc62933cf62ca1f",
+    "po-missing-rule": "bdc25aef4dc32aa2bd0cb169cd85bb6ef2d33d894dcfb889b8cf3a9821601573",
+    "po-over-cap": "2cae726c587e981a3baaaaaa8b5aa58a2e93eee936576801b11aedc55576e30b",
+    "po-over-five-percent": "afbd793b49eaa98af3ce54291c477ddfa882a2f35de1a4bd2451f7f8e33a075d",
+    "po-terms": "47304f0b387655a3b1ac021b843baf417342eeca7478d34d6e41872d0c9ad3d7",
+    "po-unknown-terms": "f06ea1fb243aac8b8a09ff749d37ebf38dfec0a3b6ae30ec442e9d703c1e9960"
+  },
+  "pdfs": {
+    "compact.pdf": "4600d999bb45b1a8d29b3ada2703ede1ed206da1a95fa8cbdf559437f92c2d54",
+    "continued.pdf": "cb92dffc9b14aeac6f1814ebc05e32f4399f271a5f95cf31646e05f5c60b05d9",
+    "labels.pdf": "dc2f505fed923f11d9ab045992b2d85686da253f5cd24ce4eabe2ddc96d735fe",
+    "statement.pdf": "983ff5efec15b0353587d7e7b6da5a02ee6aec696bb63c93c5e1b059c237e9ef",
+    "table.pdf": "511c8ab3d12b2c033c6a2b3942d3fbeb747e02bafa41bd7ebefa09a755d88352"
+  },
+  "version": "v1"
+}

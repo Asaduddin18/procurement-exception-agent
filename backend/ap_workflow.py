@@ -10,11 +10,26 @@ from langgraph.types import interrupt
 from backend.ap_store import APStore
 from backend.invoice_evaluation import evaluate_invoice_run
 from backend.invoice_matching import load_match_evidence, match_invoice
-from backend.invoice_models import InvoiceEvidence, MatchPolicy
+from backend.invoice_models import InvoiceEvidence, MatchPolicy, MatchResult
 from backend.review_graph import ProcurementState, timed_node
 from backend.review_models import Decision, Finding, Resolution, ReviewOutcome
 
 REVIEWABLE = {"PO_PRICE_VARIANCE", "CONTRACT_PRICE_VARIANCE", "FREIGHT_UNAUTHORIZED"}
+
+
+def invoice_decision(result: MatchResult, total_amount: str, evaluated_on: date) -> Decision:
+    finance_review = Decimal(total_amount) > 10000
+    decision = Decision(
+        evaluated_on=evaluated_on,
+        findings=[Finding(**item.model_dump()) for item in result.findings],
+        approval_blocked=any(item.code not in REVIEWABLE for item in result.findings),
+        approval_tier="FINANCE_DIRECTOR" if finance_review else "PROCUREMENT_REVIEWER",
+    )
+    if finance_review:
+        decision.findings.append(Finding(
+            code="FINANCE_APPROVAL_REQUIRED", observed=total_amount, expected="10000",
+        ))
+    return decision
 
 
 async def invoice_detail(database_url: str, run_id: UUID) -> dict | None:
@@ -39,15 +54,7 @@ def build_invoice_graph(checkpointer, store: APStore, realm_id: str, extract, po
         result = await evaluate_invoice_run(store, run_id, realm_id, extract, policy)
         detail = await invoice_detail(store.database_url, run_id)
         doc = detail["evidence"]["document"]
-        findings = [Finding(**item.model_dump()) for item in result.findings]
-        decision = Decision(
-            evaluated_on=date.today(), findings=findings,
-            approval_blocked=any(item.code not in REVIEWABLE for item in result.findings),
-            approval_tier="FINANCE_DIRECTOR" if Decimal(doc.get("total_amount", "0")) > 10000
-            else "PROCUREMENT_REVIEWER",
-        )
-        if Decimal(doc.get("total_amount", "0")) > 10000:
-            decision.findings.append(Finding(code="FINANCE_APPROVAL_REQUIRED", observed=doc["total_amount"], expected="10000"))
+        decision = invoice_decision(result, doc.get("total_amount", "0"), date.today())
         async with await store.connect() as connection:
             await connection.execute("""
                 UPDATE procurement_runs SET po_number = %s, currency = %s, grand_total = %s,
