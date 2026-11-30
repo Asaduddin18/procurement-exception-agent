@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import os
 from datetime import date
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -101,5 +103,7 @@ def test_correction_to_curated_case_and_shadow(database_url, monkeypatch):
         assert report["development_case"]["observed_baseline"] is None
         assert report["development_case"]["candidate"]["candidate"] == exported["expected"]
         assert report["summary"]["candidate"]["lookups"] < report["summary"]["baseline"]["lookups"]
+        if artifact := os.getenv("SKU_CURATED_CASE_PATH"):
+            Path(artifact).write_text(json.dumps(exported, indent=2, sort_keys=True) + "\n")
 
     asyncio.run(check())

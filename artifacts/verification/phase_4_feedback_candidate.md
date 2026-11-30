@@ -13,7 +13,7 @@ Phase 3's fixture investigator took 13 sequential lookups across six cases and m
 
 The seven fewer lookups represent a 54% reduction in logical steps. Both selectors already read the scoped snapshot in one database query. Timings in the JSON report describe local in-process fixture execution. A local sample took 15.46 ms in total for the bounded graph and 0.01 ms for the bundle. Neither used a provider or incurred model charges.
 
-The correction integration case injects an abstention despite a valid cross-reference, then accepts the reviewer’s exact correction. Export retains the missed result and the reviewer label as a separate development case. The verified bundle proposes the corrected SKU on the replay. This is a reproduced synthetic failure, not a measured production or DeepSeek failure rate.
+The correction integration case injects an abstention despite a valid cross-reference, then accepts the reviewer’s exact correction. The CI artifact contains the sanitized development case, including the missed result and the reviewer label, and the report that replays it. The verified bundle proposes the corrected SKU on the replay. This is a reproduced synthetic failure, not a measured production or DeepSeek failure rate.
 
 ## Release decision
 
