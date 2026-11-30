@@ -6,7 +6,7 @@ type StreamingRequest = RequestInit & { duplex?: "half" };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const base = process.env.PROCUREMENT_API_URL ?? "http://127.0.0.1:8000";
 
-const reviewerOperations = new Set(["resolve", "retry-sync", "investigate-sku", "confirm-sku-alias"]);
+const reviewerOperations = new Set(["resolve", "retry-sync", "investigate-sku", "confirm-sku-alias", "sku-feedback"]);
 
 function allowed(method: string, [root, run, operation, ...extra]: string[]): boolean {
   if (extra.length) return false;

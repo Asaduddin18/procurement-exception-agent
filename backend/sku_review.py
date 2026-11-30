@@ -1,6 +1,7 @@
 """Persist proposals and record separately reviewed exact aliases."""
 
 import os
+from time import perf_counter
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -9,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.ap_workflow import invoice_detail
 from backend.review_auth import authenticate
+from backend.sku_candidate import select_candidate
+from backend.sku_feedback import FeedbackRequest, evidence_digest, save_feedback
 from backend.sku_investigation import (
     MAX_SOURCES, Proposal, Scope, Step, build_selector, investigate, load_sources, validated_evidence,
 )
@@ -73,6 +76,7 @@ def sku_router(store, reviewers):
     mode = os.getenv("PROCUREMENT_SKU_PROVIDER", "fixture")
     if mode not in {"fixture", "deepseek"}:
         raise ValueError("Invalid PROCUREMENT_SKU_PROVIDER.")
+    shadow = os.getenv("PROCUREMENT_SKU_SHADOW") == "1"
     key = os.getenv("OPENAI_API_KEY")
     if mode == "deepseek" and not key:
         raise ValueError("DeepSeek SKU investigation requires OPENAI_API_KEY.")
@@ -90,9 +94,12 @@ def sku_router(store, reviewers):
         async with await store.connect() as conn:
             await conn.execute("SET TRANSACTION READ ONLY")
             sources = await load_sources(conn, scope)
+        started = perf_counter()
         proposal = await investigate(scope, sources, build_selector(key), mode="deepseek") if mode == "deepseek" else (
             await investigate(scope, sources)
         )
+        elapsed = round((perf_counter() - started) * 1000, 2)
+        proposal.evidence_revision = evidence_digest(sources)
         async with await store.connect() as conn:
             await lock_open_run(conn, run_id)
             existing = await conn.execute("SELECT revision FROM sku_investigations WHERE proposal_id=%s",
@@ -105,11 +112,35 @@ def sku_router(store, reviewers):
             """, (proposal.proposal_id, run_id, body.line_number, proposal.revision,
                   Jsonb(proposal.model_dump(mode="json"))))
             await conn.execute("""
+                INSERT INTO sku_proposal_evidence_snapshots VALUES (%s,%s,%s,%s)
+            """, (proposal.proposal_id, proposal.revision, proposal.evidence_revision,
+                  Jsonb([source.model_dump() for source in sources])))
+            if shadow:
+                started = perf_counter()
+                candidate = select_candidate(sources)
+                candidate["elapsed_ms"] = round((perf_counter() - started) * 1000, 2)
+                await conn.execute("""
+                    INSERT INTO audit_logs (run_id, event_key, event_type, actor_id, details)
+                    VALUES (%s,%s,'SKU_CANDIDATE_SHADOW',%s,%s)
+                """, (run_id, f"sku-shadow:{proposal.proposal_id}:{proposal.revision}", actor, Jsonb({
+                    "proposal_id": str(proposal.proposal_id), "revision": proposal.revision,
+                    "evidence_revision": proposal.evidence_revision, "candidate": candidate,
+                    "baseline": {"candidate": proposal.candidate, "lookups": len(proposal.history),
+                                 "elapsed_ms": elapsed, "mode": proposal.mode},
+                })))
+            await conn.execute("""
                 INSERT INTO audit_logs (run_id, event_key, event_type, actor_id, details)
                 VALUES (%s, %s, 'SKU_INVESTIGATED', %s, %s)
             """, (run_id, f"sku:{proposal.proposal_id}:{proposal.revision}", actor,
                   Jsonb(proposal.model_dump(mode="json"))))
         return proposal
+
+    @router.post("/api/v1/runs/{run_id}/sku-feedback")
+    async def feedback(run_id: UUID, body: FeedbackRequest, request: Request):
+        actor = reviewer(request)
+        async with await store.connect() as conn:
+            await lock_open_run(conn, run_id)
+            return await save_feedback(conn, run_id, actor, body)
 
     @router.post("/api/v1/runs/{run_id}/confirm-sku-alias", status_code=201)
     async def confirm(run_id: UUID, body: AliasReview, request: Request):

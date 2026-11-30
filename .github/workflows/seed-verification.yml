@@ -35,6 +35,8 @@ jobs:
         run: python -m evals --workflow --report phase-1-evaluation.json
       - name: Compare SKU investigation strategies
         run: python -m evals --sku --report sku-shadow.json
+      - name: Compare the Phase 4 SKU candidate
+        run: python -m evals.sku_candidate --report sku-candidate.json
       - name: Save evaluation report
         if: always()
         uses: actions/upload-artifact@v4
@@ -43,6 +45,7 @@ jobs:
           path: |
             phase-1-evaluation.json
             sku-shadow.json
+            sku-candidate.json
       - name: Verify duplicate intake over HTTP
         run: |
           python -m uvicorn backend.api:create_app --factory --port 8000 &

@@ -40,6 +40,63 @@ function FindingCard({ finding }: { finding: Finding }) {
   );
 }
 
+function SkuFeedback({ runId, proposal, credential }: {
+  runId: string; proposal: SkuProposal; credential: string;
+}) {
+  const [decision, setDecision] = useState("accept");
+  const [reason, setReason] = useState("");
+  const [sku, setSku] = useState("");
+  const [sources, setSources] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (!proposal.evidence_revision) return null;
+  const outcome = !proposal.candidate && decision === "accept" ? "reject" : decision;
+  async function submit() {
+    setBusy(true);
+    try {
+      const result = await request<{ feedback_id: string }>(`runs/${runId}/sku-feedback`, {
+        method: "POST",
+        headers: { "X-Procurement-Reviewer": credential.trim(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          line_number: proposal.scope.line_number, proposal_id: proposal.proposal_id,
+          revision: proposal.revision, evidence_revision: proposal.evidence_revision,
+          decision: outcome, reason,
+          ...(outcome === "correct" ? { corrected_sku: sku, source_ids: sources.split(",").map((id) => id.trim()).filter(Boolean) } : {}),
+        }),
+      });
+      setMessage(`Feedback recorded. Reference: ${result.feedback_id}`);
+      setSaved(true);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not record feedback.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <details className="my-2">
+    <summary>Review SKU suggestion</summary>
+    <div className="review-fields">
+      <label>Feedback decision
+        <select value={outcome} onChange={(event) => setDecision(event.target.value)}>
+          {proposal.candidate && <option value="accept">Accept suggestion</option>}
+          <option value="reject">Reject result</option>
+          <option value="correct">Correct SKU</option>
+        </select>
+      </label>
+      {outcome === "correct" && <>
+        <label>Canonical SKU<input maxLength={120} value={sku} onChange={(event) => setSku(event.target.value)} /></label>
+        <label>Source IDs, separated by commas<input maxLength={1200} value={sources} onChange={(event) => setSources(event.target.value)} /></label>
+      </>}
+      <label>Feedback reason<textarea maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+    </div>
+    <button className="btn" disabled={busy || saved || !credential.trim() || !reason.trim()
+      || (outcome === "correct" && (!sku.trim() || !sources.trim()))} onClick={() => void submit()}>
+      Record SKU feedback
+    </button>
+    {message && <p role="status">{message}</p>}
+  </details>;
+}
+
 function SkuInvestigation({ run, credential }: { run: RunDetail; credential: string }) {
   const [updates, setUpdates] = useState<Record<number, SkuProposal>>({});
   const [message, setMessage] = useState("");
@@ -91,6 +148,7 @@ function SkuInvestigation({ run, credential }: { run: RunDetail; credential: str
           {proposal.evidence.map((source) => <p key={source.ref}>{source.ref} · {source.reference}</p>)}
           {proposal.candidate && <button className="btn" disabled={busy || !credential.trim()}
             onClick={() => void submit(line, proposal)}>Confirm exact alias</button>}
+          <SkuFeedback key={proposal.revision} runId={run.run_id} proposal={proposal} credential={credential} />
         </div>}
       </div>;
     })}

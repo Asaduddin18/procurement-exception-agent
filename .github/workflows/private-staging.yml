@@ -26,6 +26,7 @@ jobs:
       COMPOSE_PROJECT_NAME: staging-ci
       SMOKE_USER: staging-ci
       SMOKE_PASSWORD: synthetic-ci-gateway-password
+      SMOKE_SKU_SHADOW: '1'
       SMOKE_REVIEWER: synthetic-ci-reviewer-token
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +35,7 @@ jobs:
           umask 077
           hash=$(docker run --rm caddy:2.10.2-alpine caddy hash-password --plaintext "$SMOKE_PASSWORD")
           cat > .env.staging <<EOF
+          PROCUREMENT_SKU_SHADOW=1
           STAGING_USER=$SMOKE_USER
           STAGING_PASSWORD_HASH='$hash'
           REVIEWER_CREDENTIALS_JSON='{"ci":{"role":"PROCUREMENT_REVIEWER","token":"$SMOKE_REVIEWER"}}'
