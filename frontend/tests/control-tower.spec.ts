@@ -98,3 +98,18 @@ test("inspects and resolves invoice checkpoints using the three-way comparison",
   await page.getByLabel("Reviewer token").fill("demo-procurement-reviewer");
   await expect(page.getByRole("button", { name: "Approve Exception" })).toBeDisabled();
 });
+
+test("investigates an unknown SKU and keeps document approval blocked", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Upload purchase order PDF").setInputFiles("../seed/sample_pdfs/PO-2026-421_Unknown_SKU.pdf");
+  const row = page.getByRole("row").filter({ hasText: "PO-2026-421" });
+  await expect(row.getByText("Awaiting approval", { exact: true })).toBeVisible();
+  await row.click();
+  await page.getByLabel("Reviewer token").fill("demo-procurement-reviewer");
+  await page.getByRole("button", { name: "Investigate line 1" }).click();
+  await expect(page.getByText("VLV-X316 → SS-316 Valve (EA)")).toBeVisible();
+  await expect(page.getByText(/apex-current:2/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm exact alias" }).click();
+  await expect(page.getByText("Alias recorded for review. The document approval remains blocked.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve Exception" })).toBeDisabled();
+});

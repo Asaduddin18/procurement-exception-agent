@@ -33,3 +33,7 @@ These decisions define the design baseline. [System architecture](01_system_arch
 **Decision.** Use the PostgreSQL-backed LangGraph saver with a stable thread ID. Persist the interrupt before exposing the pending review. Accept one authorized resolution intent per pending review and resume using `Command(resume=...)`. Reconcile checkpoints with the public run projection following an interrupted transition. Audit the decision and store any dispute draft as part of the recorded outcome.
 
 **Consequences.** Restart recovery preserves the evidence and pending review. Nodes that can replay on resume must guard database effects with stable identities. Changes to graph state or nodes must account for active checkpoints from earlier deployments. A failed draft attempt remains recoverable from the accepted resolution intent.
+
+## ADR 002 amendment — Shadow SKU investigation
+
+An optional model can select a read-only lookup or propose a SKU supported by returned vendor evidence. Python owns the vendor, observed SKU, unit, effective date, tool budget and corroboration rule. The graph has no catalog, approval, reservation or QuickBooks write capability. A separate authenticated reviewer action may record an exact alias with the current proposal revision and its source records. Existing PO and invoice decisions continue to use the exact matching path while shadow results are evaluated. Promotion requires a separately reviewed change and a connected comparison with a measured benefit.

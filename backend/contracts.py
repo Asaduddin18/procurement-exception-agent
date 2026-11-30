@@ -114,6 +114,7 @@ class RunStatus(BaseModel):
     decision_evidence: ReviewOutcome | None = None
     duplicate_count: int = 0
     trace_url: str | None = None
+    sku_proposals: list[dict] = Field(default_factory=list)
 
 
 class RunSummary(BaseModel):

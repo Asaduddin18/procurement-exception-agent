@@ -51,8 +51,18 @@ export type InvoiceMatch = {
   };
   posting: { status: string; qbo_bill_id: string | null; qbo_attachable_id: string | null } | null;
 };
+export type SkuProposal = {
+  proposal_id: string;
+  revision: number;
+  scope: { line_number: number; observed_sku: string; unit: string };
+  candidate: string | null;
+  evidence: { ref: string; reference: string }[];
+  termination: string;
+};
+
 export type RunDetail = {
   document_type?: "PO" | "INVOICE";
+  sku_proposals?: SkuProposal[];
   ap?: InvoiceMatch | null;
   run_id: string;
   thread_id: string;
