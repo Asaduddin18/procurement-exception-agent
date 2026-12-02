@@ -109,6 +109,10 @@ test("investigates an unknown SKU and keeps document approval blocked", async ({
   await page.getByRole("button", { name: "Investigate line 1" }).click();
   await expect(page.getByText("VLV-X316 → SS-316 Valve (EA)")).toBeVisible();
   await expect(page.getByText(/apex-current:2/)).toBeVisible();
+  await page.getByText("Review SKU suggestion").click();
+  await page.getByLabel("Feedback reason").fill("Vendor cross-reference agrees");
+  await page.getByRole("button", { name: "Record SKU feedback" }).click();
+  await expect(page.getByText(/Feedback recorded. Reference:/)).toBeVisible();
   await page.getByRole("button", { name: "Confirm exact alias" }).click();
   await expect(page.getByText("Alias recorded for review. The document approval remains blocked.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve Exception" })).toBeDisabled();

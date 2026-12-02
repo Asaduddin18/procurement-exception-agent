@@ -100,3 +100,23 @@ restored=$("${compose[@]}" exec -T postgres psql -At -U procurement -d staging_r
   -c "SELECT status FROM procurement_runs WHERE run_id = '$exception'")
 test "$restored" = REJECTED
 printf '%s\n' 'Staging access, clean PO, checkpoint recovery, stalled worker signal and restore passed.'
+
+if [[ "${SMOKE_SKU_SHADOW:-0}" == 1 ]]; then
+  expect 202 "${auth[@]}" -F file=@seed/sample_pdfs/PO-2026-421_Unknown_SKU.pdf "$api/ingest"
+  sku_run=$(run_id)
+  wait_status "$sku_run" AWAITING_REVIEW
+  reviewer=(-H "X-Procurement-Reviewer: $SMOKE_REVIEWER" -H 'Content-Type: application/json')
+  expect 200 "${auth[@]}" "${reviewer[@]}" -d '{"line_number":1}' "$api/runs/$sku_run/investigate-sku"
+  feedback=$(python3 -c 'import json,sys; p=json.load(sys.stdin); print(json.dumps({
+      "line_number":1,"proposal_id":p["proposal_id"],"revision":p["revision"],
+      "evidence_revision":p["evidence_revision"],"decision":"accept","reason":"Synthetic staging review"}))' < "$tmp/response")
+  expect 200 "${auth[@]}" "${reviewer[@]}" -d "$feedback" "$api/runs/$sku_run/sku-feedback"
+  expect 200 "${auth[@]}" "$api/runs/$sku_run/audit"
+  python3 -c 'import json,sys; events={r["event_type"]:r["details"] for r in json.load(sys.stdin)}
+s=events["SKU_CANDIDATE_SHADOW"]
+assert s["candidate"]["candidate"] == s["baseline"]["candidate"] == "SS-316 Valve"
+assert s["candidate"]["lookups"] == 1 and s["baseline"]["lookups"] == 3
+assert events["SKU_FEEDBACK_RECORDED"]["evidence_revision"] == s["evidence_revision"]' < "$tmp/response"
+  wait_status "$sku_run" AWAITING_REVIEW
+  printf '%s\n' 'SKU shadow and reviewer feedback passed.'
+fi

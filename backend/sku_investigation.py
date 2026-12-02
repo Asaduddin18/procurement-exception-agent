@@ -57,6 +57,7 @@ class ToolResult(BaseModel):
 class Proposal(BaseModel):
     proposal_id: UUID
     revision: int = 0
+    evidence_revision: str | None = None
     scope: Scope
     candidate: str | None
     evidence: list[Source]
