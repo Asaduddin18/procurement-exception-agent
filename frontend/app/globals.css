@@ -184,3 +184,29 @@ tr:last-child td { border-bottom: 0; }
   .inspector-body { padding: 12px 9px; }
   .review-fields { grid-template-columns: 1fr; }
 }
+
+.review-summary {
+  padding: 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--stroke);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--low);
+}
+.review-summary h3 { font-size: 17px; font-weight: 700; }
+.review-summary p, .decision-option small, .sku-result .muted { color: var(--secondary); font-size: 13px; }
+.review-summary p { margin: 6px 0 10px; }
+.review-issues { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.review-issues li { font-size: 12px; border: 1px solid var(--stroke); padding: 3px 7px; border-radius: 4px; }
+.decision-options { display: grid; gap: 8px; min-width: 0; margin: 10px 0; }
+.decision-options legend { margin-bottom: 8px; color: var(--secondary); font-size: 13px; }
+.decision-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid var(--stroke); border-radius: 6px; }
+.decision-option:has(input:checked) { border-color: var(--accent); }
+.decision-option input { margin-top: 4px; accent-color: var(--accent); }
+.decision-option small { display: block; }
+.review-field { display: grid; align-content: start; gap: 5px; max-width: 370px; color: var(--secondary); font-size: 12px; }
+.review-form > .review-field { margin-top: 12px; }
+.review-field input, .review-fields select { width: 100%; border: 1px solid #373e4a; border-radius: 6px; background: #101217; color: var(--fg); padding: 8px 9px; font: inherit; }
+.sku-result { margin-top: 10px; padding: 12px; border: 1px solid var(--stroke); border-radius: 6px; }
+.sku-result h4, .sku-result > p { margin-bottom: 6px; }
+#sku-investigation, #findings-title, #dispute-draft { scroll-margin-top: 1rem; }

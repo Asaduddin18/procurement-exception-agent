@@ -9,7 +9,7 @@ import Audit from "./audit";
 import { Inspector, Status } from "./inspector";
 import { dateTime, money, request, type Action, type AuditEvent, type Intake, type RunDetail, type RunSummary } from "../lib/procurement";
 
-const filters = ["All runs", "Awaiting approval", "Approved"] as const;
+const filters = ["All runs", "Needs review", "Approved"] as const;
 type Filter = (typeof filters)[number];
 
 function message(error: unknown) {
@@ -158,7 +158,7 @@ export default function ControlTower() {
   const awaiting = runs.filter((run) => run.status === "AWAITING_REVIEW").length;
   const approved = runs.filter((run) => ["APPROVED", "SYNCED_TO_QBO"].includes(run.status)).length;
   const visible = runs.filter((run) => filter === "All runs"
-    || (filter === "Awaiting approval" && run.status === "AWAITING_REVIEW")
+    || (filter === "Needs review" && run.status === "AWAITING_REVIEW")
     || (filter === "Approved" && ["APPROVED", "SYNCED_TO_QBO"].includes(run.status)));
 
   return (
@@ -197,7 +197,7 @@ export default function ControlTower() {
         <div className="metrics" aria-label="Counts for latest runs">
           {[
             { title: "Recent runs", value: runs.length, icon: Activity, tone: "" },
-            { title: "Awaiting approval", value: awaiting, icon: ShieldAlert, tone: "amber" },
+            { title: "Needs review", value: awaiting, icon: ShieldAlert, tone: "amber" },
             { title: "Approved", value: approved, icon: CheckCircle2, tone: "green" },
           ].map(({ title, value, icon: Icon, tone }) => (
             <div className="metric" key={title}><div><p>{title}</p><strong>{loaded ? value : "—"}</strong></div>
