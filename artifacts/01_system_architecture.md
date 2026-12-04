@@ -189,3 +189,9 @@ flowchart TD
     Q --> W["QuickBooks adapter worker"]
     W --> T["Confirmed Bill, source PDF and audit"]
 ```
+
+## SKU review, feedback and release evidence
+
+Exact SQL still governs document matching. For an unknown SKU, the reviewer can request a bounded investigation using vendor-scoped alias and cross-reference records. A suggestion cites evidence and can be confirmed through a separate audited alias action. The blocked document retains its decision state. Review feedback binds to the proposal revision and its evidence fingerprint. Selected synthetic feedback can be exported into an evaluation without reviewer notes or identity.
+
+Private staging correlates API intake, worker heartbeats and job steps by run and job IDs. The release evidence combines frozen decision replay, database workflow checks and a separate SKU candidate comparison. The verified-bundle candidate runs in shadow alongside the bounded investigator. See [release acceptance](runbooks/release_acceptance.md) for the environment-specific checks.

@@ -5,6 +5,8 @@ on:
     paths:
       - 'frontend/**'
       - 'backend/**'
+      - 'ops/release/**'
+      - 'artifacts/runbooks/release_acceptance.md'
       - 'mcp_server/**'
       - 'seed/**'
       - 'docker-compose.yml'

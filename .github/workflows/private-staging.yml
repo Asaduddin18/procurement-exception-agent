@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'backend/**'
+      - 'ops/release/**'
+      - 'artifacts/runbooks/release_acceptance.md'
       - 'frontend/**'
       - 'seed/**'
       - 'mcp_server/**'
