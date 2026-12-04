@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
+import subprocess
 from time import perf_counter
 from typing import Literal
 
@@ -59,6 +60,8 @@ def main():
     args = parser.parse_args()
     case = CuratedCase.model_validate_json(args.feedback_case.read_bytes()) if args.feedback_case else None
     report = asyncio.run(compare_candidate(case))
+    revision = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    report["code_revision"] = revision.stdout.strip() or None
     rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.report:
         args.report.write_text(rendered)

@@ -37,3 +37,7 @@ These decisions define the design baseline. [System architecture](01_system_arch
 ## ADR 002 amendment — Shadow SKU investigation
 
 An optional model can select a read-only lookup or propose a SKU supported by returned vendor evidence. Python owns the vendor, observed SKU, unit, effective date, tool budget and corroboration rule. The graph has no catalog, approval, reservation or QuickBooks write capability. A separate authenticated reviewer action may record an exact alias with the current proposal revision and its source records. Existing PO and invoice decisions continue to use the exact matching path while shadow results are evaluated. Promotion requires a separately reviewed change and a connected comparison with a measured benefit.
+
+### Release disposition
+
+The verified bundle matched the bounded investigator on all six frozen synthetic SKU cases using fewer logical lookups. Keep it in shadow until connected and broader vendor evidence supports promotion. Reviewer feedback supplies versioned evaluation labels. Alias confirmation and document resolution remain separate authorized actions.

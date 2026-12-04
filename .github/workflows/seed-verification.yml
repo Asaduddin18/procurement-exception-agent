@@ -7,6 +7,8 @@ on:
       - 'mcp_server/**'
       - 'backend/**'
       - 'evals/**'
+      - 'ops/release/**'
+      - 'artifacts/runbooks/release_acceptance.md'
       - 'conftest.py'
       - 'docker-compose.yml'
       - '.env.example'
@@ -24,6 +26,8 @@ jobs:
       TEST_DATABASE_URL: postgresql://procurement:procurement@127.0.0.1:5432/procurement
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -39,6 +43,8 @@ jobs:
         run: python -m evals --sku --report sku-shadow.json
       - name: Compare the Phase 4 SKU candidate
         run: python -m evals.sku_candidate --feedback-case sku-development-case.json --report sku-candidate.json
+      - name: Bind acceptance evidence to the tested revision
+        run: python -m ops.release.manifest --replay phase-1-evaluation.json --candidate sku-candidate.json --output release-manifest.json --require-workflow
       - name: Save evaluation report
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,6 +55,7 @@ jobs:
             sku-shadow.json
             sku-candidate.json
             sku-development-case.json
+            release-manifest.json
       - name: Verify duplicate intake over HTTP
         run: |
           python -m uvicorn backend.api:create_app --factory --port 8000 &

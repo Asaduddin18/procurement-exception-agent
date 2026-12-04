@@ -57,3 +57,7 @@ Select **Invoice or statement** in the Control Tower to review invoices against 
 The default Compose evaluator includes four offline AP PDFs and receiving records. It displays approved invoices awaiting QuickBooks connection or posting. The optional `qbo` profile enables the real posting worker with configured sandbox credentials.
 
 See the [AP demo and verification runbook](artifacts/runbooks/ap_verification_and_demo.md) and [workflow component design](artifacts/components/10_ap_workflow_and_control_tower.md) for the complete walkthrough.
+
+## Release verification
+
+Use the [release acceptance runbook](artifacts/runbooks/release_acceptance.md) for a fresh demo, offline evaluation, private staging recovery and connected sandbox checks. The [acceptance record](artifacts/verification/release_acceptance_report.md) identifies the evidence and open gates. On Mac installations with standalone Compose, use `docker-compose` for the same commands.
