@@ -99,7 +99,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const labels: Record<string, string> = {
-  AWAITING_REVIEW: "Awaiting approval",
+  AWAITING_REVIEW: "Needs review",
   FINANCE_APPROVAL_REQUIRED: "Finance Director approval",
   PAYMENT_TERMS_MISMATCH: "Payment terms mismatch",
   PRICE_VARIANCE: "Unit price variance",
